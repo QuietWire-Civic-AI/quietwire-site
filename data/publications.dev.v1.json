@@ -2,6 +2,76 @@
   "schema_id": "quietwire.publications-manifest.v1",
   "publications": [
     {
+      "stable_id": "chris-blask-2026-12-01-thermodynamics-of-memory",
+      "publication_state": "confirmed_public",
+      "website_visibility": "listed",
+      "title": "The Thermodynamics of Memory",
+      "authors": [
+        "Chris Blask"
+      ],
+      "venue": "CYBR.SEC.Media",
+      "published_on": "2026-12-01",
+      "artifact_type": "article",
+      "summary": "Manufactured collectibles and information accumulation illuminate the finite cost of preservation; governed, selective memory stewardship supports sustainable continuity.",
+      "canonical_url": "https://www.cybrsecmedia.com/the-thermodynamics-of-memory/"
+    },
+    {
+      "stable_id": "chris-blask-2026-11-25-we-wont-fix-the-internet-by-friday",
+      "publication_state": "confirmed_public",
+      "website_visibility": "listed",
+      "title": "We Won’t Fix the Internet by Friday",
+      "authors": [
+        "Chris Blask"
+      ],
+      "venue": "Security Boulevard",
+      "published_on": "2026-11-25",
+      "artifact_type": "article",
+      "summary": "AI compresses the time available to defend systems while architectural repair remains a multi-year undertaking; staged resilience, tested recovery and human authority matter.",
+      "canonical_url": "https://securityboulevard.com/2026/11/we-wont-fix-the-internet-by-friday/"
+    },
+    {
+      "stable_id": "chris-blask-2026-11-23-window-willow-architecture-of-intention",
+      "publication_state": "confirmed_public",
+      "website_visibility": "listed",
+      "title": "The Window, the Willow, and the Architecture of Intention",
+      "authors": [
+        "Chris Blask"
+      ],
+      "venue": "CYBR.SEC.Media",
+      "published_on": "2026-11-23",
+      "artifact_type": "article",
+      "summary": "A newly framed window illustrates selective boundaries, the difference between intention and implementation, and governed AI action that preserves the independence of the people and systems it connects.",
+      "canonical_url": "https://www.cybrsecmedia.com/the-window-the-willow-and-the-architecture-of-intention/"
+    },
+    {
+      "stable_id": "chris-blask-2026-11-03-bear-doesnt-have-dashboard",
+      "publication_state": "confirmed_public",
+      "website_visibility": "listed",
+      "title": "A Bear Doesn't Have a Dashboard",
+      "authors": [
+        "Chris Blask"
+      ],
+      "venue": "Security Boulevard",
+      "published_on": "2026-11-03",
+      "artifact_type": "article",
+      "summary": "A remembered mother bear, two cubs and a crowd show why an inventory of objects cannot replace a time-sensitive, relational account of the world or establish authority to intervene.",
+      "canonical_url": "https://securityboulevard.com/2026/11/a-bear-doesnt-have-a-dashboard/"
+    },
+    {
+      "stable_id": "chris-blask-2026-11-02-backup-timer-wasnt",
+      "publication_state": "confirmed_public",
+      "website_visibility": "listed",
+      "title": "The Backup Timer Was Green. The Backup Wasn't.",
+      "authors": [
+        "Chris Blask"
+      ],
+      "venue": "CYBR.SEC.Media",
+      "published_on": "2026-11-02",
+      "artifact_type": "article",
+      "summary": "A running scheduler, a completed backup job and an independently restorable system are different propositions; operations claims need evidence of the actual responsibility.",
+      "canonical_url": "https://www.cybrsecmedia.com/the-backup-timer-was-green-the-backup-wasnt/"
+    },
+    {
       "stable_id": "chris-blask-2026-10-27-maintainer-was-not-npc",
       "publication_state": "confirmed_public",
       "website_visibility": "listed",
