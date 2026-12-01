@@ -504,6 +504,51 @@
       "canonical_path": "/library/media/ai-democratic-institutions-parliament-2026/",
       "canonical_url": "https://www.ourcommons.ca/DocumentViewer/en/45-1/PROC/meeting-45/minutes",
       "media_url": "https://parlvu.parl.gc.ca/Harmony/en/PowerBrowser/PowerBrowserV2/20261029/-1/46011?Embedded=true&globalstreamId=20&viewMode=3"
+    },
+    {
+      "stable_id": "tsg-2026-11-24",
+      "publication_state": "confirmed_public",
+      "website_visibility": "listed",
+      "kind": "episode",
+      "series_id": "techstrong-gang",
+      "title": "Amazon’s Decart Deal, Nvidia Fallout and Cyberattacks on Government",
+      "event_date": "2026-11-24",
+      "venue": "Techstrong Gang",
+      "participants": [
+        "Chris Blask"
+      ],
+      "canonical_url": "https://techstrong.tv/videos/techstrong-gang/amazon-decart-deal-nvidia-fallout-cyberattacks-government",
+      "summary": "AI infrastructure transactions, technology concentration and cyberattacks on public services."
+    },
+    {
+      "stable_id": "tsg-2026-11-17",
+      "publication_state": "confirmed_public",
+      "website_visibility": "listed",
+      "kind": "episode",
+      "series_id": "techstrong-gang",
+      "title": "AI Supply Chains, IT Outages and AI Threat Actors",
+      "event_date": "2026-11-17",
+      "venue": "Techstrong Gang",
+      "participants": [
+        "Chris Blask"
+      ],
+      "canonical_url": "https://techstrong.tv/videos/techstrong-gang/ai-supply-chains-it-outages-ai-threat-actors",
+      "summary": "AI supply-chain agreements, service resilience and automated intrusion risks."
+    },
+    {
+      "stable_id": "tsg-2026-11-03",
+      "publication_state": "confirmed_public",
+      "website_visibility": "listed",
+      "kind": "episode",
+      "series_id": "techstrong-gang",
+      "title": "Tech on the Ballot: AI Coding Limits and a Foldable Backlash",
+      "event_date": "2026-11-03",
+      "venue": "Techstrong Gang",
+      "participants": [
+        "Chris Blask"
+      ],
+      "canonical_url": "https://techstrong.tv/videos/techstrong-gang/tech-on-the-ballot-ai-coding-limits-foldable-backlash",
+      "summary": "Technology governance, enterprise AI access and first-generation hardware."
     }
   ]
 }
