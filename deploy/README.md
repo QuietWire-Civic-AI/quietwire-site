@@ -18,7 +18,11 @@ The QuietWire website is deployed as a separate static module. It is not Teddy's
 
 Caddy serves only the `current` symlink. Releases are immutable deployment units. Activation is an atomic symlink change after local validation, uploaded-file hash verification, and Teddy-origin verification.
 
-## Canonical release command
+## Canonical release command (legacy owner mode)
+
+Before managed release enrollment only. This script acquires a nonblocking exclusive flock on the site directory for its remote mutation window and refuses if `.release-state` exists in any form. Enrollment must acquire the same transition lock and occur in an owner-controlled maintenance window with all legacy writers stopped, including old script copies and in-flight privileged child processes. The directory is readable by local accounts, so a busy transition lock may also be a denial of service; never break it by deleting or replacing the directory. This is a cooperative transition guard, not a new privilege boundary.
+
+After enrollment, use the reviewed governed owner release and recovery procedure (the same target transaction lock as delegated releases). Do not delete or rename managed state to bypass the guard. The managed procedure must be installed and accepted separately; until then the legacy owner path remains available only with managed state absent.
 
 Run from Moose with a clean `main` checkout and the Teddy SSH alias available:
 
@@ -59,11 +63,12 @@ The tool does not pass translated phrases through nested shell quoting. Meaning 
 - `0`: Teddy and the public website match the approved build.
 - `1`: preflight, build, upload, staging, or other local failure; inspect the printed boundary before retrying.
 - `2`: Teddy origin is verified and the new release remains active, but the public edge did not return identical files within the configured window.
-- remote staging failures restore the previous release before returning nonzero.
+- Remote origin mismatch attempts rollback only if the active pointer is still the candidate. Other failures require inspection.
+- Remote exit 23: transition lock busy; 24: managed state present; 25: stale predecessor; 26: unexpected current pointer. No new publication should be inferred from these outcomes.
 
 ## Rollback
 
-The release command prints both the active and previous release paths. To restore a known release manually, use an atomic symlink replacement on Teddy:
+The release command prints both the active and previous release paths. The following historical owner-only recovery is **legacy mode only**. Do not use it after managed enrollment; use the governed recovery procedure. It acquires the same transition lock and refuses managed state. Do not run old copies of this command concurrently with enrollment or release:
 
 ```bash
 TARGET=/var/lib/qwos/sites/quietwire/releases/<release-id>/public
@@ -80,7 +85,20 @@ else
   SUDO="sudo"
 fi
 
-LINK="$BASE/.rollback-current-$$"
+# Legacy owner path only: serialize with owner-held managed-mode enrollment.
+# Keep the directory descriptor open for this shell's entire remote mutation.
+# Managed state of ANY type (including a dangling symlink) means refuse.
+exec {release_lock}<"$BASE"
+flock -n -x "$release_lock" || {
+  echo "Release transition lock busy; no legacy effect" >&2
+  exit 23
+}
+if [ -e "$BASE/.release-state" ] || [ -L "$BASE/.release-state" ]; then
+  echo "Managed release state present; use governed owner release/recovery" >&2
+  exit 24
+fi
+
+LINK="$BASE/.rollback-current-$"
 $SUDO rm -f "$LINK"
 $SUDO ln -s "$TARGET" "$LINK"
 $SUDO mv -Tf "$LINK" "$BASE/current"

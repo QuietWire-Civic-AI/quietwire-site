@@ -12,6 +12,15 @@ ORIGIN_HOST="${QUIETWIRE_ORIGIN_HOST:-www.quietwire.ai}"
 PUBLIC_ATTEMPTS="${QUIETWIRE_PUBLIC_ATTEMPTS:-6}"
 PUBLIC_DELAY="${QUIETWIRE_PUBLIC_DELAY:-5}"
 
+EXPECTED_COMMIT=""
+if [ "$#" -ne 0 ]; then
+  if [ "$#" -ne 2 ] || [ "$1" != "--expected-commit" ] || [[ ! "$2" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "Usage: release-site.sh [--expected-commit FULL_GIT_SHA]" >&2
+    exit 1
+  fi
+  EXPECTED_COMMIT="$2"
+fi
+
 WORK="$(mktemp -d)"
 cleanup() {
   rm -rf "$WORK"
@@ -37,8 +46,19 @@ BRANCH="$(git branch --show-current)"
 [ -z "$(git status --porcelain)" ] || fail "working tree is not clean"
 
 echo "== Updating main =="
-git fetch origin main
-git pull --ff-only origin main
+if [ -n "$EXPECTED_COMMIT" ]; then
+  [ "$(git remote get-url origin)" = "https://github.com/QuietWire-Civic-AI/quietwire-site.git" ] ||
+    fail "exact-commit mode requires canonical HTTPS origin"
+  git fetch --no-tags origin refs/heads/main
+  [ "$(git rev-parse FETCH_HEAD)" = "$EXPECTED_COMMIT" ] ||
+    fail "fetched main differs from explicitly approved commit; no release"
+  git merge --ff-only "$EXPECTED_COMMIT"
+  [ "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT" ] ||
+    fail "checkout does not equal approved commit; no release"
+else
+  git fetch origin main
+  git pull --ff-only origin main
+fi
 
 echo
 echo "== Building and validating =="
@@ -47,6 +67,9 @@ make check
 [ -z "$(git status --porcelain)" ] || fail "build changed committed output; review and commit the generated diff before release"
 
 COMMIT="$(git rev-parse HEAD)"
+if [ -n "$EXPECTED_COMMIT" ]; then
+  [ "$COMMIT" = "$EXPECTED_COMMIT" ] || fail "HEAD changed during validation; no release"
+fi
 SHORT_COMMIT="$(git rev-parse --short=12 HEAD)"
 RELEASE="$(date -u +%Y%m%dT%H%M%SZ)-${SHORT_COMMIT}"
 RELEASE_DIR="$BASE/releases/$RELEASE"
@@ -56,10 +79,10 @@ RELEASE_RECORD="$WORK/release.txt"
 
 PREVIOUS="$(
   ssh -o BatchMode=yes -o ConnectTimeout=10 "$T" \
-    "test -L '$BASE/current' && test -d '$BASE/releases' && test -d '$BASE/provenance' && readlink '$BASE/current'"
+    "test -L '$BASE/current' && test -d '$BASE/releases' && test -d '$BASE/provenance' && test ! -e '$BASE/.release-state' && test ! -L '$BASE/.release-state' && readlink '$BASE/current'"
 )"
 
-[ -n "$PREVIOUS" ] || fail "could not resolve the current Teddy release"
+[ -n "$PREVIOUS" ] || fail "could not resolve the current Teddy release (or managed mode is enrolled)"
 
 echo
 echo "== Preparing immutable release =="
@@ -141,6 +164,24 @@ cleanup_remote() {
 }
 trap cleanup_remote EXIT
 
+# Legacy owner path only: serialize with owner-held managed-mode enrollment.
+# Keep the directory descriptor open for this shell's entire remote mutation.
+# Managed state of ANY type (including a dangling symlink) means refuse.
+exec {release_lock}<"$BASE"
+flock -n -x "$release_lock" || {
+  echo "Release transition lock busy; no legacy effect" >&2
+  exit 23
+}
+if [ -e "$BASE/.release-state" ] || [ -L "$BASE/.release-state" ]; then
+  echo "Managed release state present; use governed owner release/recovery" >&2
+  exit 24
+fi
+
+[ "$(readlink "$BASE/current")" = "$PREVIOUS" ] || {
+  echo "Predecessor changed since upload preparation; no legacy effect" >&2
+  exit 25
+}
+
 [ ! -e "$RELEASE_DIR" ] || {
   echo "Release already exists: $RELEASE_DIR" >&2
   exit 20
@@ -166,6 +207,11 @@ $SUDO install -m 0644 "$REMOTE_RECORD" "$PROVENANCE_DIR/release.txt"
 
 $SUDO chmod -R a=rX,u+w "$RELEASE_DIR" "$PROVENANCE_DIR"
 
+# Recheck before first pointer effect. Legacy enrollment uses the same lock.
+[ "$(readlink "$BASE/current")" = "$PREVIOUS" ] || {
+  echo "Predecessor changed before activation; no pointer effect" >&2
+  exit 25
+}
 activate_release "$PUBLIC_DIR"
 echo "Activated -> $(readlink "$BASE/current")"
 
@@ -195,6 +241,10 @@ done < <(find "$PUBLIC_DIR" -type f -name index.html -print0 | sort -z)
 
 if [ "$ORIGIN_OK" -ne 1 ]; then
   echo "Origin verification failed; restoring previous release" >&2
+  [ "$(readlink "$BASE/current")" = "$PUBLIC_DIR" ] || {
+    echo "Unexpected active release; refusing rollback over another writer" >&2
+    exit 26
+  }
   activate_release "$PREVIOUS"
   echo "Restored -> $(readlink "$BASE/current")"
   exit 22
@@ -243,6 +293,11 @@ ACTIVE="$(ssh "$T" "readlink '$BASE/current'")"
 echo
 echo "Active release: $ACTIVE"
 echo "Previous release retained: $PREVIOUS"
+
+[ "$ACTIVE" = "$RELEASE_DIR/public" ] || {
+  echo "Active release changed after origin verification; cannot claim current publication" >&2
+  exit 26
+}
 
 if [ "$PUBLIC_OK" -eq 1 ]; then
   echo
