@@ -91,6 +91,54 @@ class StaticInventory(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unprivileged"):
                 q.qualify(self.repo, self.commit)
 
+    def offline_build_fixture(self):
+        (self.repo / "Makefile").write_text("check:\n\t@printf fixture >/dev/null\n")
+        self.g("add", "Makefile")
+        self.g("commit", "-qm", "build fixture")
+        self.commit = self.g("rev-parse", "HEAD").decode().strip()
+        return self.g("rev-parse", "HEAD^{tree}").decode().strip()
+
+    def test_offline_exact_tree_and_no_remote_lookup(self):
+        tree = self.offline_build_fixture()
+        actual = q.git
+        def fake(repo, *args):
+            self.assertNotEqual(args[0], "ls-remote")
+            return actual(repo, *args)
+        with patch.object(q.os, "geteuid", return_value=1000), patch.object(q, "git", side_effect=fake):
+            receipt = q.qualify(self.repo, self.commit, offline_source_tree=tree)
+        self.assertEqual(receipt["source_tree"], tree)
+        self.assertEqual(receipt["build_check"], "passed")
+
+    def test_offline_wrong_tree_refused_before_make(self):
+        self.offline_build_fixture()
+        with patch.object(q.os, "geteuid", return_value=1000), patch.object(q.subprocess, "run", wraps=subprocess.run) as run:
+            with self.assertRaisesRegex(ValueError, "checkout tree differs"):
+                q.qualify(self.repo, self.commit, offline_source_tree="a"*40)
+            self.assertFalse(any(c.args[0][0] == "/usr/bin/make" for c in run.call_args_list))
+
+    def test_offline_invalid_tree_refused(self):
+        self.offline_build_fixture()
+        with patch.object(q.os, "geteuid", return_value=1000):
+            with self.assertRaisesRegex(ValueError, "checkout tree differs"):
+                q.qualify(self.repo, self.commit, offline_source_tree="--help")
+
+    def test_offline_and_online_same_receipt(self):
+        tree = self.offline_build_fixture()
+        actual = q.git
+        def fake(repo, *args):
+            if args[0] == "ls-remote":
+                return (self.commit + "\\trefs/heads/main\\n").encode().decode("unicode_escape").encode()
+            return actual(repo, *args)
+        with patch.object(q.os, "geteuid", return_value=1000), patch.object(q, "git", side_effect=fake):
+            offline = q.qualify(self.repo, self.commit, offline_source_tree=tree)
+            online = q.qualify(self.repo, self.commit)
+        self.assertEqual(offline, online)
+
+    def test_offline_root_refused(self):
+        with patch.object(q.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(ValueError, "unprivileged"):
+                q.qualify(self.repo, self.commit, offline_source_tree="a"*40)
+
     def test_main_drift_no_build(self):
         actual = q.git
         def fake(repo, *args):
