@@ -12,6 +12,15 @@ ORIGIN_HOST="${QUIETWIRE_ORIGIN_HOST:-www.quietwire.ai}"
 PUBLIC_ATTEMPTS="${QUIETWIRE_PUBLIC_ATTEMPTS:-6}"
 PUBLIC_DELAY="${QUIETWIRE_PUBLIC_DELAY:-5}"
 
+EXPECTED_COMMIT=""
+if [ "$#" -ne 0 ]; then
+  if [ "$#" -ne 2 ] || [ "$1" != "--expected-commit" ] || [[ ! "$2" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "Usage: release-site.sh [--expected-commit FULL_GIT_SHA]" >&2
+    exit 1
+  fi
+  EXPECTED_COMMIT="$2"
+fi
+
 WORK="$(mktemp -d)"
 cleanup() {
   rm -rf "$WORK"
@@ -37,8 +46,19 @@ BRANCH="$(git branch --show-current)"
 [ -z "$(git status --porcelain)" ] || fail "working tree is not clean"
 
 echo "== Updating main =="
-git fetch origin main
-git pull --ff-only origin main
+if [ -n "$EXPECTED_COMMIT" ]; then
+  [ "$(git remote get-url origin)" = "https://github.com/QuietWire-Civic-AI/quietwire-site.git" ] ||
+    fail "exact-commit mode requires canonical HTTPS origin"
+  git fetch --no-tags origin refs/heads/main
+  [ "$(git rev-parse FETCH_HEAD)" = "$EXPECTED_COMMIT" ] ||
+    fail "fetched main differs from explicitly approved commit; no release"
+  git merge --ff-only "$EXPECTED_COMMIT"
+  [ "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT" ] ||
+    fail "checkout does not equal approved commit; no release"
+else
+  git fetch origin main
+  git pull --ff-only origin main
+fi
 
 echo
 echo "== Building and validating =="
@@ -47,6 +67,9 @@ make check
 [ -z "$(git status --porcelain)" ] || fail "build changed committed output; review and commit the generated diff before release"
 
 COMMIT="$(git rev-parse HEAD)"
+if [ -n "$EXPECTED_COMMIT" ]; then
+  [ "$COMMIT" = "$EXPECTED_COMMIT" ] || fail "HEAD changed during validation; no release"
+fi
 SHORT_COMMIT="$(git rev-parse --short=12 HEAD)"
 RELEASE="$(date -u +%Y%m%dT%H%M%SZ)-${SHORT_COMMIT}"
 RELEASE_DIR="$BASE/releases/$RELEASE"
