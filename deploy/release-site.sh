@@ -79,10 +79,10 @@ RELEASE_RECORD="$WORK/release.txt"
 
 PREVIOUS="$(
   ssh -o BatchMode=yes -o ConnectTimeout=10 "$T" \
-    "test -L '$BASE/current' && test -d '$BASE/releases' && test -d '$BASE/provenance' && readlink '$BASE/current'"
+    "test -L '$BASE/current' && test -d '$BASE/releases' && test -d '$BASE/provenance' && test ! -e '$BASE/.release-state' && test ! -L '$BASE/.release-state' && readlink '$BASE/current'"
 )"
 
-[ -n "$PREVIOUS" ] || fail "could not resolve the current Teddy release"
+[ -n "$PREVIOUS" ] || fail "could not resolve the current Teddy release (or managed mode is enrolled)"
 
 echo
 echo "== Preparing immutable release =="
@@ -164,6 +164,24 @@ cleanup_remote() {
 }
 trap cleanup_remote EXIT
 
+# Legacy owner path only: serialize with owner-held managed-mode enrollment.
+# Keep the directory descriptor open for this shell's entire remote mutation.
+# Managed state of ANY type (including a dangling symlink) means refuse.
+exec {release_lock}<"$BASE"
+flock -n -x "$release_lock" || {
+  echo "Release transition lock busy; no legacy effect" >&2
+  exit 23
+}
+if [ -e "$BASE/.release-state" ] || [ -L "$BASE/.release-state" ]; then
+  echo "Managed release state present; use governed owner release/recovery" >&2
+  exit 24
+fi
+
+[ "$(readlink "$BASE/current")" = "$PREVIOUS" ] || {
+  echo "Predecessor changed since upload preparation; no legacy effect" >&2
+  exit 25
+}
+
 [ ! -e "$RELEASE_DIR" ] || {
   echo "Release already exists: $RELEASE_DIR" >&2
   exit 20
@@ -189,6 +207,11 @@ $SUDO install -m 0644 "$REMOTE_RECORD" "$PROVENANCE_DIR/release.txt"
 
 $SUDO chmod -R a=rX,u+w "$RELEASE_DIR" "$PROVENANCE_DIR"
 
+# Recheck before first pointer effect. Legacy enrollment uses the same lock.
+[ "$(readlink "$BASE/current")" = "$PREVIOUS" ] || {
+  echo "Predecessor changed before activation; no pointer effect" >&2
+  exit 25
+}
 activate_release "$PUBLIC_DIR"
 echo "Activated -> $(readlink "$BASE/current")"
 
@@ -218,6 +241,10 @@ done < <(find "$PUBLIC_DIR" -type f -name index.html -print0 | sort -z)
 
 if [ "$ORIGIN_OK" -ne 1 ]; then
   echo "Origin verification failed; restoring previous release" >&2
+  [ "$(readlink "$BASE/current")" = "$PUBLIC_DIR" ] || {
+    echo "Unexpected active release; refusing rollback over another writer" >&2
+    exit 26
+  }
   activate_release "$PREVIOUS"
   echo "Restored -> $(readlink "$BASE/current")"
   exit 22
@@ -266,6 +293,11 @@ ACTIVE="$(ssh "$T" "readlink '$BASE/current'")"
 echo
 echo "Active release: $ACTIVE"
 echo "Previous release retained: $PREVIOUS"
+
+[ "$ACTIVE" = "$RELEASE_DIR/public" ] || {
+  echo "Active release changed after origin verification; cannot claim current publication" >&2
+  exit 26
+}
 
 if [ "$PUBLIC_OK" -eq 1 ]; then
   echo
